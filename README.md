@@ -109,4 +109,4 @@ Bug reports, accessibility improvements, ideas, and pull requests are welcome. P
 
 ## License
 
-AuroraTab is released under the MIT License. See [LICENSE](LICENSE).
+AuroraTab is Free and open-source released under the MIT License. Made by Sahil Husen. See [LICENSE](LICENSE).
