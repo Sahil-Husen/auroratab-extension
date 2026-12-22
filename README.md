@@ -15,22 +15,39 @@ A calm, minimal new-tab dashboard for everyday browsing, study, and development.
 - **Local-first storage:** Preferences and notes are stored in the browser using `chrome.storage.local`. No account or AuroraTab server is required.
 - **No build step:** Plain HTML, CSS, and JavaScript. No package installation is needed.
 
-## Install AuroraTab
+## How to Install (Takes Less Than 1 Minute)
 
-### Option 1: Install from source (Chrome and Chromium-based browsers)
+You don't need any coding knowledge to use AuroraTab. Just follow these 5 simple steps on **Google Chrome, Microsoft Edge, Brave, or Opera**:
 
-1. Download this repository: click **Code → Download ZIP**, then extract it. Or clone it with Git:
-   ```bash
-   git clone https://github.com/YOUR-USERNAME/auroratab.git
-   ```
-2. Open the browser's extensions page:
-   - Chrome: `chrome://extensions`
-   - Edge: `edge://extensions`
-   - Brave: `brave://extensions`
-3. Turn on **Developer mode**.
-4. Select **Load unpacked**.
-5. Choose the extracted `aurora-tab` folder—the folder that contains `manifest.json` directly.
-6. Open a new tab. If your browser asks whether to keep the extension's new-tab page, confirm.
+### Step 1: Download the Extension
+1. Click the green **`<> Code`** button near the top of this page.
+2. Click **Download ZIP**.
+3. Go to your **Downloads** folder, right-click the downloaded ZIP file, and click **Extract All** (or **Unzip**).
+   > **Tip:** Move the extracted folder somewhere safe like your **Documents** folder so you don't accidentally delete it later.
+
+### Step 2: Open Your Browser's Extensions Page
+1. Open a new tab in your browser.
+2. Type **`chrome://extensions`** in the address bar at the top and press **Enter**.
+   - *(Using Microsoft Edge? Type **`edge://extensions`** instead.)*
+   - *(Using Brave? Type **`brave://extensions`** instead.)*
+
+### Step 3: Turn On Developer Mode
+1. Look at the **top-right corner** of the Extensions page.
+2. Click the switch next to **Developer mode** so it turns **ON** (blue).
+
+### Step 4: Add AuroraTab to Your Browser
+1. Click the **Load unpacked** button in the **top-left corner**.
+2. Find and open the folder you unzipped in Step 1.
+   - *Note:* If there is another folder inside it, open it until you see files like `manifest.json` and `newtab.html`, then click **Select Folder**.
+
+### Step 5: Open a New Tab & Hide the Bottom Bar
+1. Press **`Ctrl + T`** (Windows) or **`Cmd + T`** (Mac) to open a new tab.
+2. If your browser asks *"Change back to Google?"*, click **Keep it**.
+3. **Remove the white bar at the bottom of the screen:**
+   - Click **Customize Chrome** in the bottom-right corner.
+   - Scroll down and turn **OFF** the switch for **Show footer on New Tab page**.
+
+---
 
 Keep the extracted folder in place after installation. If you move or delete it, the unpacked extension may stop working.
 
