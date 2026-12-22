@@ -11,7 +11,8 @@ A calm, minimal new-tab dashboard for everyday browsing, study, and development.
 - **Local weather:** Current conditions from [Open-Meteo](https://open-meteo.com/), using your browser's location permission. No API key is required.
 - **Focus timer:** A simple 25-minute focus sprint with start, pause, and reset.
 - **Search choices:** Search with Google, DuckDuckGo, GitHub, Stack Overflow, or YouTube.
-- **Personalisation:** Built-in wallpapers, custom wallpaper URL, custom shortcuts, and 12/24-hour clock.
+- **Personalisation:** Built-in wallpapers, custom wallpaper URL, add/edit/remove personal Quick Access shortcuts, and 12/24-hour clock.
+- **Shortcut management:** Add a website by name and URL, edit or remove your personal shortcuts, and keep them saved locally between browser sessions.
 - **Local-first storage:** Preferences and notes are stored in the browser using `chrome.storage.local`. No account or AuroraTab server is required.
 - **No build step:** Plain HTML, CSS, and JavaScript. No package installation is needed.
 
