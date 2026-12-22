@@ -1,3 +1,5 @@
+ 
+
 import { getSettings, saveSettings } from "./store.js";
 import { ICONS, PRESET_LINKS } from "./icons.js";
 import { initWeather } from "./weather.js";
@@ -37,44 +39,74 @@ function startClock() {
   clockTimer = setInterval(update, 1000);
 }
 
+function getCurrentLinks() {
+  const linksByMode = state.linksByMode && typeof state.linksByMode === "object"
+    ? state.linksByMode
+    : {};
+  const links = linksByMode[state.mode];
+  return Array.isArray(links) ? links : [];
+}
+
 function renderLinks() {
   const container = document.getElementById("quick-links");
-  container.innerHTML = "";
+  container.replaceChildren();
 
-  const baseLinks = PRESET_LINKS[state.mode] || PRESET_LINKS.dev;
-  const allLinks = [
-    ...baseLinks.map((item) => ({ ...item, custom: false })),
-    ...(state.customLinks || []).map((item, idx) => ({ ...item, custom: true, idx }))
-  ];
-
-  allLinks.forEach((link) => {
-    const tile = document.createElement("a");
+  getCurrentLinks().forEach((link, index) => {
+    const tile = document.createElement("div");
     tile.className = "link-tile";
-    tile.href = link.url;
 
-    const iconSvg = ICONS[link.icon] || ICONS.globe;
-    tile.innerHTML = `
-      <div class="link-icon-wrap">${iconSvg}</div>
-      <span class="link-title">${escapeHtml(link.title)}</span>
-    `;
+    const anchor = document.createElement("a");
+    anchor.className = "link-open";
+    anchor.href = link.url;
+    anchor.target = "_self";
+    anchor.rel = "noopener noreferrer";
+    anchor.setAttribute("aria-label", `Open ${link.title}`);
+    anchor.innerHTML = `<div class="link-icon-wrap">${ICONS[link.icon] || ICONS.globe}</div><span class="link-title">${escapeHtml(link.title)}</span>`;
+    tile.appendChild(anchor);
 
-    if (link.custom) {
-      const delBtn = document.createElement("button");
-      delBtn.className = "remove-link-btn";
-      delBtn.textContent = "✕";
-      delBtn.title = "Remove shortcut";
-      delBtn.addEventListener("click", async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const updated = state.customLinks.filter((_, i) => i !== link.idx);
-        state = await saveSettings({ customLinks: updated });
-        renderLinks();
-      });
-      tile.appendChild(delBtn);
-    }
+    const actions = document.createElement("div");
+    actions.className = "link-actions";
 
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "manage-link-btn";
+    editBtn.textContent = "Edit";
+    editBtn.title = `Edit ${link.title}`;
+    editBtn.addEventListener("click", () => openLinkEditor(index));
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "manage-link-btn remove-link-btn";
+    delBtn.textContent = "×";
+    delBtn.title = `Remove ${link.title}`;
+    delBtn.setAttribute("aria-label", `Remove ${link.title}`);
+    delBtn.addEventListener("click", () => removeQuickLink(index));
+
+    actions.append(editBtn, delBtn);
+    tile.appendChild(actions);
     container.appendChild(tile);
   });
+
+  const settingsTile = document.createElement("button");
+  settingsTile.type = "button";
+  settingsTile.className = "link-tile quick-action-tile";
+  settingsTile.setAttribute("aria-label", "Quick Access settings");
+  settingsTile.innerHTML = `<span class="link-icon-wrap" aria-hidden="true">${ICONS.settings || "⚙"}</span><span class="link-title">Settings</span>`;
+  settingsTile.addEventListener("click", () => document.getElementById("open-settings").click());
+  container.appendChild(settingsTile);
+
+  const addTile = document.createElement("button");
+  addTile.type = "button";
+  addTile.className = "link-tile quick-action-tile quick-add-tile";
+  addTile.setAttribute("aria-label", "Add a Quick Access link");
+  addTile.innerHTML = `<span class="link-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="link-title">Add link</span>`;
+  addTile.addEventListener("click", () => {
+    const dialog = document.getElementById("settings-dialog");
+    if (!dialog.open) dialog.showModal();
+    resetLinkForm();
+    document.getElementById("link-title").focus();
+  });
+  container.appendChild(addTile);
 
   document.querySelectorAll(".mode-btn").forEach((btn) => {
     const active = btn.dataset.mode === state.mode;
@@ -193,17 +225,135 @@ function initNotes() {
   renderSummary();
 }
 
+let editingLinkIndex = null;
+
+function normalizeHttpUrl(value) {
+  let candidate = String(value || "").trim();
+  if (!candidate) throw new Error("Enter a website address.");
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) candidate = `https://${candidate}`;
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error("Enter a valid website URL.");
+  }
+  if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) {
+    throw new Error("Only valid HTTP or HTTPS website links are supported.");
+  }
+  return parsed.href;
+}
+
+function setCurrentLinks(links) {
+  const linksByMode = {
+    ...(state.linksByMode || {}),
+    [state.mode]: links
+  };
+  return saveSettings({ linksByMode });
+}
+
+async function removeQuickLink(index) {
+  const links = getCurrentLinks();
+  const link = links[index];
+  if (!link) return;
+  if (!confirm(`Remove “${link.title}” from ${state.mode === "general" ? "Everyday" : state.mode === "student" ? "Study" : "Build"} Quick Access?`)) return;
+
+  const status = document.getElementById("link-form-status");
+  try {
+    const updated = links.filter((_, i) => i !== index);
+    if (editingLinkIndex === index) resetLinkForm();
+    else if (editingLinkIndex !== null && editingLinkIndex > index) editingLinkIndex -= 1;
+
+    state = await setCurrentLinks(updated);
+    renderLinks();
+    renderCustomLinkList();
+    if (status) status.textContent = "Shortcut removed.";
+  } catch (error) {
+    if (status) status.textContent = `Could not remove shortcut: ${error.message}`;
+  }
+}
+
+function renderCustomLinkList() {
+  const list = document.getElementById("custom-link-list");
+  if (!list) return;
+  list.replaceChildren();
+
+  const links = getCurrentLinks();
+  if (!links.length) {
+    const empty = document.createElement("p");
+    empty.className = "custom-links-empty";
+    empty.textContent = "No shortcuts in this workspace. Add a website to get started.";
+    list.appendChild(empty);
+    return;
+  }
+
+  links.forEach((link, index) => {
+    const row = document.createElement("div");
+    row.className = "custom-link-row";
+    const details = document.createElement("div");
+    details.className = "custom-link-details";
+    const name = document.createElement("strong");
+    name.textContent = link.title;
+    const url = document.createElement("span");
+    url.textContent = link.url;
+    details.append(name, url);
+
+    const actions = document.createElement("div");
+    actions.className = "custom-link-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "btn-ghost";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => openLinkEditor(index));
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn-ghost";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => removeQuickLink(index));
+
+    actions.append(edit, remove);
+    row.append(details, actions);
+    list.appendChild(row);
+  });
+}
+
+function resetLinkForm() {
+  editingLinkIndex = null;
+  document.getElementById("link-title").value = "";
+  document.getElementById("link-url").value = "";
+  document.getElementById("add-link-btn").textContent = "Add link";
+  document.getElementById("cancel-link-edit").hidden = true;
+  document.getElementById("link-form-status").textContent = "";
+}
+
+function openLinkEditor(index) {
+  const link = getCurrentLinks()[index];
+  if (!link) return;
+  editingLinkIndex = index;
+  document.getElementById("link-title").value = link.title;
+  document.getElementById("link-url").value = link.url;
+  document.getElementById("add-link-btn").textContent = "Save changes";
+  document.getElementById("cancel-link-edit").hidden = false;
+  document.getElementById("link-form-status").textContent = `Editing “${link.title}”`;
+  document.getElementById("link-title").focus();
+  document.getElementById("settings-dialog").scrollTo({
+    top: document.getElementById("link-title").offsetTop,
+    behavior: "smooth"
+  });
+}
+
 function initSettingsUI() {
   const dialog = document.getElementById("settings-dialog");
-  const openBtn = document.getElementById("open-settings");
   const toggle24 = document.getElementById("toggle-24h");
   const wpInput = document.getElementById("wallpaper-input");
-  const applyWpBtn = document.getElementById("apply-custom-wp");
-  const addLinkBtn = document.getElementById("add-link-btn");
+  const titleInput = document.getElementById("link-title");
+  const urlInput = document.getElementById("link-url");
+  const status = document.getElementById("link-form-status");
 
-  openBtn.addEventListener("click", () => {
+  document.getElementById("open-settings").addEventListener("click", () => {
     toggle24.checked = state.use24Hour;
     wpInput.value = state.wallpaper.startsWith("http") ? state.wallpaper : "";
+    renderCustomLinkList();
     dialog.showModal();
   });
 
@@ -214,30 +364,51 @@ function initSettingsUI() {
     });
   });
 
-  applyWpBtn.addEventListener("click", async () => {
+  document.getElementById("apply-custom-wp").addEventListener("click", async () => {
     const val = wpInput.value.trim();
-    if (val) {
-      state = await saveSettings({ wallpaper: val });
+    if (!val) return;
+    try {
+      const parsed = new URL(val);
+      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+      state = await saveSettings({ wallpaper: parsed.href });
       renderWallpaper();
+    } catch {
+      alert("Enter a valid image URL beginning with https:// or http://.");
     }
   });
 
-  addLinkBtn.addEventListener("click", async () => {
-    const titleInput = document.getElementById("link-title");
-    const urlInput = document.getElementById("link-url");
+  document.getElementById("add-link-btn").addEventListener("click", async () => {
     const title = titleInput.value.trim();
-    let url = urlInput.value.trim();
+    if (!title) { status.textContent = "Enter a website name."; titleInput.focus(); return; }
+    if (title.length > 40) { status.textContent = "Use a shorter name (40 characters max)."; titleInput.focus(); return; }
+    let url;
+    try { url = normalizeHttpUrl(urlInput.value); }
+    catch (error) { status.textContent = error.message; urlInput.focus(); return; }
 
-    if (!title || !url) return;
-    if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+    const links = [...getCurrentLinks()];
+    const duplicateIndex = links.findIndex((item, i) => item.url === url && i !== editingLinkIndex);
+    if (duplicateIndex !== -1) { status.textContent = "That website is already in this Quick Access workspace."; return; }
+    const item = {
+      title,
+      url,
+      icon: editingLinkIndex === null ? "globe" : (links[editingLinkIndex]?.icon || "globe")
+    };
+    if (editingLinkIndex === null) links.push(item);
+    else if (links[editingLinkIndex]) links[editingLinkIndex] = item;
+    else { status.textContent = "That shortcut no longer exists. Please try again."; resetLinkForm(); return; }
 
-    const nextLinks = [...(state.customLinks || []), { title, url, icon: "globe" }];
-    state = await saveSettings({ customLinks: nextLinks });
-    titleInput.value = "";
-    urlInput.value = "";
-    renderLinks();
+    try {
+      state = await setCurrentLinks(links);
+      resetLinkForm();
+      renderLinks();
+      renderCustomLinkList();
+      status.textContent = "Shortcut saved.";
+    } catch (error) {
+      status.textContent = `Could not save shortcut: ${error.message}`;
+    }
   });
 
+  document.getElementById("cancel-link-edit").addEventListener("click", resetLinkForm);
   toggle24.addEventListener("change", async () => {
     state = await saveSettings({ use24Hour: toggle24.checked });
     startClock();
@@ -245,14 +416,27 @@ function initSettingsUI() {
 
   document.querySelectorAll(".mode-btn").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      if (editingLinkIndex !== null) resetLinkForm();
       state = await saveSettings({ mode: btn.dataset.mode });
       renderLinks();
+      renderCustomLinkList();
     });
   });
 }
 
 async function boot() {
   state = await getSettings();
+  if (!state.linksByMode) {
+    const linksByMode = {
+      general: PRESET_LINKS.general.map((item) => ({ ...item })),
+      student: PRESET_LINKS.student.map((item) => ({ ...item })),
+      dev: PRESET_LINKS.dev.map((item) => ({ ...item }))
+    };
+    if (state.customLinks.length) {
+      linksByMode[state.mode] = [...linksByMode[state.mode], ...state.customLinks];
+    }
+    state = await saveSettings({ linksByMode, customLinks: [] });
+  }
   renderWallpaper();
   startClock();
   renderLinks();
@@ -264,3 +448,5 @@ async function boot() {
 }
 
 boot();
+
+ 
