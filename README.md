@@ -2,7 +2,7 @@
 
 A calm, minimal new-tab dashboard for everyday browsing, study, and development. AuroraTab brings search, useful shortcuts, local weather, a focus timer, and distraction-free quick notes into one personal start page.
 
-![AuroraTab](assets/wallpapers/emerald-focus.jpg)
+![AuroraTab](assets/wallpapers/AuroraTab Dark Glass Dashboard.png)
 
 ## Features
 
